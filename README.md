@@ -1,11 +1,11 @@
 # OSRS Signatures
 
-An independent **Old School RuneScape (OSRS) signature generator**, developed separately from OSRS Market. It creates compact, shareable player-stat signatures as PNG images.
+An independent **Old School RuneScape (OSRS) player signature generator** that turns player statistics into compact, shareable PNG images. Create a signature, choose a design, and use its public URL to display your OSRS stats across websites, forums, and profiles.
 
-> **Project status:** Local implementation. Docker packaging, production deployment, GitHub publication, and cryptographic signing are **not yet implemented**.
+> **Project status:** Core functionality is implemented. Docker packaging and production deployment are still in development.
 
 <p align="center">
-  <img src="docs/images/signature-example.png" width="320" alt="signature">
+  <img src="docs/images/signature-example.png" width="320" alt="Example of an OSRS player-stat signature">
 </p>
 
 ## Technology stack

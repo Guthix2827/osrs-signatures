@@ -1,0 +1,30 @@
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - api
+    networks:
+      - osrs-signatures
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    init: true
+    shm_size: 256mb
+    environment:
+      BIND_ADDRESS: 0.0.0.0
+      PORT: 8081
+    networks:
+      - osrs-signatures
+
+networks:
+  osrs-signatures:
+    driver: bridge

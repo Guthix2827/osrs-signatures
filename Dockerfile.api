@@ -1,0 +1,95 @@
+
+# --------------------------------------------------
+# Build frontend artwork bundles
+# --------------------------------------------------
+FROM node:22-bookworm-slim AS frontend-build
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        curl \
+        unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src/frontend
+
+COPY frontend/ ./
+
+RUN npm ci \
+    && npm run build \
+    && npm run build:render
+
+
+# --------------------------------------------------
+# Build C++ backend
+# --------------------------------------------------
+FROM node:22-bookworm-slim AS backend-build
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        build-essential \
+        cmake \
+        libasio-dev \
+        libcurl4-openssl-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src/backend
+
+COPY backend/ ./
+
+RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build build --target osrs-signature-backend -j2
+
+
+# --------------------------------------------------
+# Install renderer dependencies
+# --------------------------------------------------
+FROM node:22-bookworm-slim AS renderer-deps
+
+WORKDIR /app/renderer
+
+COPY renderer/package.json renderer/package-lock.json ./
+
+RUN npm ci --omit=dev
+
+
+# --------------------------------------------------
+# Production runtime
+# --------------------------------------------------
+FROM mcr.microsoft.com/playwright:v1.56.1-noble AS runtime
+
+ENV NODE_ENV=production \
+    BIND_ADDRESS=0.0.0.0 \
+    PORT=8081 \
+    SIGNATURE_RENDER_BUNDLE=/app/frontend/dist-render \
+    SIGNATURE_RENDERER_SCRIPT=/app/renderer/render.mjs \
+    NODE_BINARY=node \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libcurl4t64 \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /app/backend/assets
+
+COPY --from=backend-build \
+    /src/backend/build/osrs-signature-backend \
+    /app/backend/osrs-signature-backend
+
+COPY --from=frontend-build \
+    /src/frontend/dist-render \
+    /app/frontend/dist-render
+
+COPY renderer/render.mjs /app/renderer/render.mjs
+
+COPY --from=renderer-deps \
+    /app/renderer/node_modules \
+    /app/renderer/node_modules
+
+WORKDIR /app/backend
+
+EXPOSE 8081
+
+CMD ["/app/backend/osrs-signature-backend"]
